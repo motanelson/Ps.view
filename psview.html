@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PS Studio — PostScript Viewer &amp; HTML Converter</title>
+  <style>
+    :root {
+      --bg-app: #ffffff;
+      --bg-panel: #f8fafc;
+      --bg-elevated: #ffffff;
+      --bg-hover: #f1f5f9;
+      --bg-active: #e2e8f0;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --error: #dc2626;
+      --error-soft: #fef2f2;
+      --warning: #d97706;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    .ide-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      background: var(--bg-app);
+    }
+
+    /* Top Toolbar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 48px;
+      padding: 0 14px;
+      background: var(--bg-app);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .brand-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .brand-subtitle {
+      font-weight: 400;
+      color: var(--text-muted);
+      font-size: 12px;
+      border-left: 1px solid var(--border);
+      padding-left: 10px;
+    }
+
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    select, button {
+      font-family: inherit;
+      font-size: 12.5px;
+      border-radius: 6px;
+      outline: none;
+    }
+
+    .select-control {
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .select-control:hover {
+      border-color: var(--text-muted);
+    }
+
+    .btn {
+      height: 30px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn:hover {
+      background: var(--bg-hover);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-run {
+      background: var(--accent-soft);
+      border-color: #bfdbfe;
+      color: var(--accent);
+    }
+
+    .btn-run:hover {
+      background: #dbeafe;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-secondary);
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+      padding: 0 4px;
+    }
+
+    /* Main Split Workspace */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      background: var(--bg-app);
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 240px;
+      min-height: 0;
+      flex: 1;
+      background: var(--bg-app);
+    }
+
+    .resizer {
+      width: 5px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      cursor: col-resize;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+
+    .resizer:hover, .resizer.active {
+      background: #cbd5e1;
+    }
+
+    .pane-header {
+      height: 36px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      flex-shrink: 0;
+    }
+
+    .pane-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 100%;
+    }
+
+    .tab-btn {
+      height: 100%;
+      padding: 0 12px;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: var(--bg-app);
+    }
+
+    .pane-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Code Editor */
+    .editor-container {
+      flex: 1;
+      display: flex;
+      position: relative;
+      min-height: 0;
+      background: #ffffff;
+    }
+
+    .line-numbers {
+      width: 48px;
+      padding: 12px 8px 12px 4px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      text-align: right;
+      user-select: none;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .code-textarea {
+      flex: 1;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 12px 14px;
+      margin: 0;
+      background: #ffffff;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    /* Console / Diagnostics Drawer */
+    .console-drawer {
+      height: 130px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .console-header {
+      height: 28px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+
+    .console-body {
+      flex: 1;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      overflow-y: auto;
+      background: #ffffff;
+      color: var(--text-secondary);
+    }
+
+    .log-entry {
+      margin-bottom: 4px;
+      line-height: 1.45;
+    }
+
+    .log-entry.error {
+      color: var(--error);
+      background: var(--error-soft);
+      padding: 3px 6px;
+      border-radius: 4px;
+    }
+
+    .log-entry.success {
+      color: var(--success);
+    }
+
+    /* Output Frame & HTML Source View */
+    .output-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: #f1f5f9;
+      position: relative;
+    }
+
+    .frame-wrapper {
+      flex: 1;
+      padding: 16px;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      overflow: auto;
+    }
+
+    .html-preview-frame {
+      width: 100%;
+      height: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: #ffffff;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    .html-source-view {
+      flex: 1;
+      width: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 14px 16px;
+      background: #ffffff;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      display: none;
+    }
+
+    /* Status Bar */
+    .status-bar {
+      height: 26px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .status-left, .status-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+
+    .status-dot.error {
+      background: var(--error);
+    }
+
+    .mini-btn {
+      padding: 2px 7px;
+      font-size: 11px;
+      height: 20px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+  </style>
+</head>
+<body>
+  <div class="ide-shell">
+    <!-- Top IDE Toolbar -->
+    <header class="toolbar">
+      <div class="brand">
+        <div class="brand-icon">PS</div>
+        <span>PS Studio</span>
+        <span class="brand-subtitle">PostScript Viewer &amp; HTML Converter</span>
+      </div>
+
+      <div class="toolbar-controls">
+        <label for="sampleSelect" style="font-size: 12px; color: var(--text-secondary);">Example:</label>
+        <select id="sampleSelect" class="select-control" title="Load sample PostScript program">
+          <option value="star">Geometric Spirograph &amp; Labels</option>
+          <option value="fractal">Recursive Fractal Tree</option>
+          <option value="chart">Business Bar Chart</option>
+          <option value="curves">Bezier Curves &amp; Arcs</option>
+        </select>
+
+        <label for="pageSizeSelect" style="font-size: 12px; color: var(--text-secondary);">Page:</label>
+        <select id="pageSizeSelect" class="select-control" title="Canvas / Page Size">
+          <option value="auto">Auto / BoundingBox (600×600)</option>
+          <option value="letter">US Letter (612×792)</option>
+          <option value="a4">A4 (595×842)</option>
+          <option value="square">Square (500×500)</option>
+        </select>
+
+        <label class="checkbox-label">
+          <input type="checkbox" id="autoRunCheckbox" checked />
+          Auto-convert
+        </label>
+
+        <button id="runBtn" class="btn btn-run" title="Convert PostScript to HTML (Ctrl+Enter)">
+          &#9654; Convert
+        </button>
+
+        <button id="downloadBtn" class="btn btn-primary" title="Download converted HTML file">
+          &#11015; Download HTML
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split IDE Workspace -->
+    <main class="workspace" id="workspace">
+      <!-- Left Pane: PostScript Editor -->
+      <section class="pane" id="editorPane">
+        <div class="pane-header">
+          <div class="pane-tabs">
+            <button class="tab-btn active" type="button">document.ps</button>
+          </div>
+          <div class="pane-meta">
+            <span id="cursorPos">Ln 1, Col 1</span>
+            <button id="clearBtn" class="mini-btn" type="button">Clear</button>
+          </div>
+        </div>
+
+        <div class="editor-container">
+          <div class="line-numbers" id="lineNumbers">1</div>
+          <textarea
+            id="psEditor"
+            class="code-textarea"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            placeholder="Enter PostScript code here..."
+          ></textarea>
+        </div>
+
+        <div class="console-drawer">
+          <div class="console-header">
+            <span>Interpreter Console &amp; Stack</span>
+            <span id="stackSummary">Stack: []</span>
+          </div>
+          <div class="console-body" id="consoleOutput"></div>
+        </div>
+      </section>
+
+      <div class="resizer" id="paneResizer" title="Drag to resize panes"></div>
+
+      <!-- Right Pane: Simulated HTML Output Frame -->
+      <section class="pane" id="outputPane">
+        <div class="pane-header">
+          <div class="pane-tabs">
+            <button class="tab-btn active" id="tabPreview" type="button">HTML Output Frame</button>
+            <button class="tab-btn" id="tabSource" type="button">Generated HTML Source</button>
+          </div>
+          <div class="pane-meta">
+            <span id="dimensionsLabel">600 × 600 pt</span>
+            <button id="copyHtmlBtn" class="mini-btn" type="button">Copy HTML</button>
+          </div>
+        </div>
+
+        <div class="output-body">
+          <div class="frame-wrapper" id="frameWrapper">
+            <iframe
+              id="htmlOutputFrame"
+              class="html-preview-frame"
+              title="Simulated HTML Output"
+              sandbox="allow-same-origin"
+            ></iframe>
+          </div>
+          <textarea
+            id="htmlSourceView"
+            class="html-source-view"
+            readonly
+            spellcheck="false"
+          ></textarea>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Status Bar -->
+    <footer class="status-bar">
+      <div class="status-left">
+        <span class="status-badge">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Ready</span>
+        </span>
+        <span id="execTime">0 ms</span>
+      </div>
+      <div class="status-right">
+        <span id="elementCount">0 SVG elements</span>
+        <span>PostScript Level 2 Subset &rarr; HTML5/SVG</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Sample PostScript Programs
+    // =========================================================================
+    const SAMPLES = {
+      star: `%!PS-Adobe-3.0
+%%BoundingBox: 0 0 600 600
+%%Title: Geometric Spirograph & Typography
+
+% Soft light grid background
+0.95 setgray
+0 0 600 600 rectfill
+
+0.88 setgray
+0.5 setlinewidth
+0 50 600 {
+  /x exch def
+  x 0 moveto x 600 lineto stroke
+  0 x moveto 600 x lineto stroke
+} for
+
+% Center spirograph rings
+gsave
+  300 320 translate
+  0 1 35 {
+    /i exch def
+    gsave
+      i 10 mul rotate
+      i 36 div 0.65 0.95 sethsbcolor
+      1.4 setlinewidth
+      newpath
+      0 0 moveto
+      120 40 160 110 80 170 curveto
+      20 120 -30 60 0 0 curveto
+      stroke
+    grestore
+  } for
+
+  % Central white medallion
+  1 setgray
+  newpath 0 0 42 0 360 arc fill
+  0.15 0.35 0.85 setrgbcolor
+  2.5 setlinewidth
+  newpath 0 0 42 0 360 arc stroke
+grestore
+
+% Title banner
+/Helvetica-Bold findfont 22 scalefont setfont
+0.1 0.15 0.25 setrgbcolor
+152 82 moveto
+(PostScript to HTML Converter) show
+
+/Helvetica findfont 13 scalefont setfont
+0.4 0.45 0.55 setrgbcolor
+195 56 moveto
+(Rendered via SVG inside HTML5 Frame) show
+
+showpage`,
+
+      fractal: `%!PS-Adobe-3.0
+%%BoundingBox: 0 0 600 600
+%%Title: Recursive Fractal Tree
+
+% Define recursive branch procedure: len depth branch
+/branch {
+  /depth exch def
+  /len exch def
+  depth 0 gt {
+    % Color shifts from bark brown to leaf green
+    depth 3 le {
+      0.16 0.62 0.28 setrgbcolor
+    } {
+      0.38 0.24 0.14 setrgbcolor
+    } ifelse
+
+    depth 0.85 mul setlinewidth
+    newpath
+    0 0 moveto
+    0 len lineto
+    stroke
+
+    0 len translate
+
+    gsave
+      26 rotate
+      len 0.72 mul depth 1 sub branch
+    grestore
+
+    gsave
+      -28 rotate
+      len 0.72 mul depth 1 sub branch
+    grestore
+  } if
+} def
+
+% Ground line
+0.85 0.90 0.85 setrgbcolor
+0 0 600 90 rectfill
+
+0.45 0.55 0.45 setrgbcolor
+2 setlinewidth
+60 90 moveto 540 90 lineto stroke
+
+% Draw tree
+gsave
+  300 90 translate
+  125 9 branch
+grestore
+
+/Helvetica-Bold findfont 18 scalefont setfont
+0.15 0.25 0.20 setrgbcolor
+205 550 moveto
+(Recursive Fractal Tree) show
+
+showpage`,
+
+      chart: `%!PS-Adobe-3.0
+%%BoundingBox: 0 0 600 500
+%%Title: Quarterly Revenue Chart
+
+% Helper procedure: x y w h r g b drawbar
+/drawbar {
+  setrgbcolor
+  rectfill
+} def
+
+% Chart Title
+/Helvetica-Bold findfont 20 scalefont setfont
+0.08 0.12 0.22 setrgbcolor
+70 440 moveto
+(Quarterly Performance Overview) show
+
+/Helvetica findfont 12 scalefont setfont
+0.45 0.50 0.58 setrgbcolor
+70 418 moveto
+(Generated directly from PostScript vector primitives) show
+
+% Horizontal gridlines
+0.88 setgray
+1 setlinewidth
+70 100 moveto 530 100 lineto stroke
+70 175 moveto 530 175 lineto stroke
+70 250 moveto 530 250 lineto stroke
+70 325 moveto 530 325 lineto stroke
+
+% Axis line
+0.25 setgray
+1.5 setlinewidth
+70 100 moveto 70 370 lineto stroke
+70 100 moveto 530 100 lineto stroke
+
+% Draw bars
+110 100 68 145 0.23 0.51 0.96 drawbar
+220 100 68 210 0.15 0.65 0.91 drawbar
+330 100 68 180 0.09 0.72 0.55 drawbar
+440 100 68 260 0.39 0.40 0.95 drawbar
+
+% Labels
+/Helvetica-Bold findfont 13 scalefont setfont
+0.15 0.20 0.30 setrgbcolor
+134 75 moveto (Q1) show
+244 75 moveto (Q2) show
+354 75 moveto (Q3) show
+464 75 moveto (Q4) show
+
+/Helvetica findfont 11 scalefont setfont
+0.25 0.30 0.40 setrgbcolor
+128 254 moveto ($145k) show
+238 319 moveto ($210k) show
+348 289 moveto ($180k) show
+458 369 moveto ($260k) show
+
+showpage`,
+
+      curves: `%!PS-Adobe-3.0
+%%BoundingBox: 0 0 600 600
+%%Title: Bezier Curves, Dashes & Arcs
+
+% Dashed border box
+[8 5] 0 setdash
+0.75 setgray
+1.5 setlinewidth
+24 24 552 552 rectstroke
+[] 0 setdash
+
+% Overlapping translucent-style stroked circles
+1.8 setlinewidth
+0.15 0.45 0.95 setrgbcolor
+newpath 240 360 110 0 360 arc stroke
+
+0.92 0.30 0.42 setrgbcolor
+newpath 360 360 110 0 360 arc stroke
+
+0.12 0.70 0.52 setrgbcolor
+newpath 300 255 110 0 360 arc stroke
+
+% Cubic Bezier Wave
+4 setlinewidth
+1 setlinecap
+0.12 0.16 0.24 setrgbcolor
+newpath
+80 120 moveto
+190 220 260 40 370 140 curveto
+440 200 490 90 520 130 curveto
+stroke
+
+% Control points markers
+0.95 0.55 0.10 setrgbcolor
+80 120 5 0 360 arc fill
+370 140 5 0 360 arc fill
+520 130 5 0 360 arc fill
+
+/Helvetica-Bold findfont 17 scalefont setfont
+0.10 0.15 0.25 setrgbcolor
+175 530 moveto
+(Vector Primitives, Arcs & Bezier Curves) show
+
+showpage`
+    };
+
+    // =========================================================================
+    // 2. PostScript Tokenizer & Interpreter -> SVG/HTML Converter
+    // =========================================================================
+    class PostScriptError extends Error {
+      constructor(message) {
+        super(message);
+        this.name = "PostScriptError";
+      }
+    }
+
+    function tokenizePostScript(source) {
+      const tokens = [];
+      let i = 0;
+      const len = source.length;
+      let line = 1;
+
+      while (i < len) {
+        const ch = source[i];
+
+        // Whitespace
+        if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n" || ch === "\f") {
+          if (ch === "\n") line++;
+          i++;
+          continue;
+        }
+
+        // Comment
+        if (ch === "%") {
+          while (i < len && source[i] !== "\n" && source[i] !== "\r") i++;
+          continue;
+        }
+
+        // Literal String (...)
+        if (ch === "(") {
+          i++;
+          let depth = 1;
+          let str = "";
+          while (i < len && depth > 0) {
+            const c = source[i];
+            if (c === "\\") {
+              i++;
+              if (i >= len) break;
+              const esc = source[i];
+              if (esc === "n") str += "\n";
+              else if (esc === "r") str += "\r";
+              else if (esc === "t") str += "\t";
+              else if (esc === "(" || esc === ")" || esc === "\\") str += esc;
+              else if (esc >= "0" && esc <= "7") {
+                let oct = esc;
+                if (i + 1 < len && source[i + 1] >= "0" && source[i + 1] <= "7") oct += source[++i];
+                if (i + 1 < len && source[i + 1] >= "0" && source[i + 1] <= "7") oct += source[++i];
+                str += String.fromCharCode(parseInt(oct, 8));
+              } else {
+                str += esc;
+              }
+              i++;
+            } else if (c === "(") {
+              depth++;
+              str += c;
+              i++;
+            } else if (c === ")") {
+              depth--;
+              if (depth > 0) str += c;
+              i++;
+            } else {
+              if (c === "\n") line++;
+              str += c;
+              i++;
+            }
+          }
+          tokens.push({ type: "string", value: str, line });
+          continue;
+        }
+
+        // Hex String <...> or Dictionary << >>
+        if (ch === "<") {
+          if (source[i + 1] === "<") {
+            tokens.push({ type: "mark", value: "<<", line });
+            i += 2;
+            continue;
+          }
+          i++;
+          let hex = "";
+          while (i < len && source[i] !== ">") {
+            if (!/\s/.test(source[i])) hex += source[i];
+            if (source[i] === "\n") line++;
+            i++;
+          }
+          i++;
+          if (hex.length % 2 === 1) hex += "0";
+          let str = "";
+          for (let h = 0; h < hex.length; h += 2) {
+            str += String.fromCharCode(parseInt(hex.slice(h, h + 2), 16) || 0);
+          }
+          tokens.push({ type: "string", value: str, line });
+          continue;
+        }
+
+        if (ch === ">" && source[i + 1] === ">") {
+          tokens.push({ type: "operator", value: ">>", line });
+          i += 2;
+          continue;
+        }
+
+        // Delimiters
+        if (ch === "{" || ch === "}" || ch === "[" || ch === "]") {
+          tokens.push({ type: "delimiter", value: ch, line });
+          i++;
+          continue;
+        }
+
+        // Literal Name /name
+        if (ch === "/") {
+          i++;
+          let name = "";
+          while (i < len && !/[\s()<>[\]{}\/%]/.test(source[i])) {
+            name += source[i++];
+          }
+          tokens.push({ type: "literalName", value: name, line });
+          continue;
+        }
+
+        // Regular token (number or operator/name)
+        let word = "";
+        while (i < len && !/[\s()<>[\]{}\/%]/.test(source[i])) {
+          word += source[i++];
+        }
+
+        if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(word)) {
+          tokens.push({ type: "number", value: parseFloat(word), line });
+        } else if (/^\d+#[0-9a-zA-Z]+$/.test(word)) {
+          const [baseStr, digits] = word.split("#");
+          tokens.push({ type: "number", value: parseInt(digits, parseInt(baseStr, 10)), line });
+        } else if (word === "true" || word === "false") {
+          tokens.push({ type: "boolean", value: word === "true", line });
+        } else if (word === "null") {
+          tokens.push({ type: "null", value: null, line });
+        } else {
+          tokens.push({ type: "name", value: word, line });
+        }
+      }
+
+      // Parse procedures { ... } recursively
+      let idx = 0;
+      function parseSequence(stopOnBrace) {
+        const list = [];
+        while (idx < tokens.length) {
+          const tok = tokens[idx++];
+          if (tok.type === "delimiter" && tok.value === "{") {
+            const procTokens = parseSequence(true);
+            list.push({ type: "procedure", value: procTokens, line: tok.line });
+          } else if (tok.type === "delimiter" && tok.value === "}") {
+            if (!stopOnBrace) {
+              throw new PostScriptError(`Unexpected '}' on line ${tok.line}`);
+            }
+            return list;
+          } else {
+            list.push(tok);
+          }
+        }
+        if (stopOnBrace) {
+          throw new PostScriptError("Unclosed procedure '{' without matching '}'");
+        }
+        return list;
+      }
+
+      return parseSequence(false);
+    }
+
+    // Matrix utilities: [a, b, c, d, e, f]
+    function matMul(m1, m2) {
+      return [
+        m1[0] * m2[0] + m1[1] * m2[2],
+        m1[0] * m2[1] + m1[1] * m2[3],
+        m1[2] * m2[0] + m1[3] * m2[2],
+        m1[2] * m2[1] + m1[3] * m2[3],
+        m1[4] * m2[0] + m1[5] * m2[2] + m2[4],
+        m1[4] * m2[1] + m1[5] * m2[3] + m2[5]
+      ];
+    }
+
+    function transformPt(m, x, y) {
+      return {
+        x: x * m[0] + y * m[2] + m[4],
+        y: x * m[1] + y * m[3] + m[5]
+      };
+    }
+
+    function hsbToRgb(h, s, b) {
+      h = ((h % 1) + 1) % 1;
+      s = Math.max(0, Math.min(1, s));
+      b = Math.max(0, Math.min(1, b));
+      const i = Math.floor(h * 6);
+      const f = h * 6 - i;
+      const p = b * (1 - s);
+      const q = b * (1 - f * s);
+      const t = b * (1 - (1 - f) * s);
+      switch (i % 6) {
+        case 0: return [b, t, p];
+        case 1: return [q, b, p];
+        case 2: return [p, b, t];
+        case 3: return [p, q, b];
+        case 4: return [t, p, b];
+        case 5: return [b, p, q];
+      }
+    }
+
+    function rgbToHex(r, g, b) {
+      const clamp = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
+      return (
+        "#" +
+        [clamp(r), clamp(g), clamp(b)]
+          .map((n) => n.toString(16).padStart(2, "0"))
+          .join("")
+      );
+    }
+
+    function escapeXml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function interpretPostScript(source, pageConfig) {
+      const logs = [];
+      const MAX_OPS = 250000;
+      let opCount = 0;
+
+      // Determine page bounds from %%BoundingBox or config
+      let llx = 0, lly = 0, width = 600, height = 600;
+      const bbMatch = source.match(/%%BoundingBox:\s*(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)/);
+      if (pageConfig === "letter") {
+        width = 612; height = 792;
+      } else if (pageConfig === "a4") {
+        width = 595; height = 842;
+      } else if (pageConfig === "square") {
+        width = 500; height = 500;
+      } else if (bbMatch) {
+        llx = parseInt(bbMatch[1], 10);
+        lly = parseInt(bbMatch[2], 10);
+        const urx = parseInt(bbMatch[3], 10);
+        const ury = parseInt(bbMatch[4], 10);
+        if (urx > llx && ury > lly) {
+          width = urx - llx;
+          height = ury - lly;
+        }
+      }
+
+      const program = tokenizePostScript(source);
+
+      // Stacks & Dictionaries
+      const stack = [];
+      const userDict = Object.create(null);
+      const dictStack = [userDict];
+      const svgElements = [];
+
+      function createDefaultGState() {
+        return {
+          ctm: [1, 0, 0, 1, -llx, -lly],
+          color: "#000000",
+          lineWidth: 1,
+          lineCap: "butt",
+          lineJoin: "miter",
+          miterLimit: 10,
+          dashArray: [],
+          dashOffset: 0,
+          fontFamily: "Helvetica, Arial, sans-serif",
+          fontWeight: "normal",
+          fontStyle: "normal",
+          fontSize: 12,
+          path: [], // array of { cmd, pts } in device coords (PS y-up)
+          currentPoint: null,
+          subpathStart: null
+        };
+      }
+
+      let gstate = createDefaultGState();
+      const gstateStack = [];
+
+      function cloneGState(gs) {
+        return {
+          ctm: [...gs.ctm],
+          color: gs.color,
+          lineWidth: gs.lineWidth,
+          lineCap: gs.lineCap,
+          lineJoin: gs.lineJoin,
+          miterLimit: gs.miterLimit,
+          dashArray: [...gs.dashArray],
+          dashOffset: gs.dashOffset,
+          fontFamily: gs.fontFamily,
+          fontWeight: gs.fontWeight,
+          fontStyle: gs.fontStyle,
+          fontSize: gs.fontSize,
+          path: gs.path.map((seg) => ({ cmd: seg.cmd, pts: seg.pts.map((p) => ({ ...p })) })),
+          currentPoint: gs.currentPoint ? { ...gs.currentPoint } : null,
+          subpathStart: gs.subpathStart ? { ...gs.subpathStart } : null
+        };
+      }
+
+      function pop() {
+        if (stack.length === 0) throw new PostScriptError("Stack underflow");
+        return stack.pop();
+      }
+
+      function popNum() {
+        const v = pop();
+        if (typeof v !== "number" || Number.isNaN(v)) {
+          throw new PostScriptError(`Expected number, got ${JSON.stringify(v)}`);
+        }
+        return v;
+      }
+
+      function toSvgY(psY) {
+        return height - psY;
+      }
+
+      function fmt(n) {
+        return Number(n.toFixed(3));
+      }
+
+      function buildPathD(path) {
+        return path
+          .map((seg) => {
+            if (seg.cmd === "M") return `M ${fmt(seg.pts[0].x)} ${fmt(toSvgY(seg.pts[0].y))}`;
+            if (seg.cmd === "L") return `L ${fmt(seg.pts[0].x)} ${fmt(toSvgY(seg.pts[0].y))}`;
+            if (seg.cmd === "C") {
+              return `C ${fmt(seg.pts[0].x)} ${fmt(toSvgY(seg.pts[0].y))}, ${fmt(seg.pts[1].x)} ${fmt(toSvgY(seg.pts[1].y))}, ${fmt(seg.pts[2].x)} ${fmt(toSvgY(seg.pts[2].y))}`;
+            }
+            if (seg.cmd === "Z") return "Z";
+            return "";
+          })
+          .join(" ");
+      }
+
+      // Approximate arc in user space using cubic Beziers (<= 90 deg per segment)
+      function addArc(cx, cy, r, ang1Deg, ang2Deg, ccw) {
+        let a1 = (ang1Deg * Math.PI) / 180;
+        let a2 = (ang2Deg * Math.PI) / 180;
+        if (ccw) {
+          while (a2 < a1) a2 += Math.PI * 2;
+          if (ang2Deg - ang1Deg >= 360) a2 = a1 + Math.PI * 2;
+        } else {
+          while (a2 > a1) a2 -= Math.PI * 2;
+          if (ang1Deg - ang2Deg >= 360) a2 = a1 - Math.PI * 2;
+        }
+
+        const totalSweep = a2 - a1;
+        const segments = Math.max(1, Math.ceil(Math.abs(totalSweep) / (Math.PI / 2)));
+        const step = totalSweep / segments;
+
+        const startX = cx + r * Math.cos(a1);
+        const startY = cy + r * Math.sin(a1);
+        const startDev = transformPt(gstate.ctm, startX, startY);
+
+        if (!gstate.currentPoint) {
+          gstate.path.push({ cmd: "M", pts: [startDev] });
+          gstate.subpathStart = startDev;
+        } else {
+          gstate.path.push({ cmd: "L", pts: [startDev] });
+        }
+
+        for (let s = 0; s < segments; s++) {
+          const t1 = a1 + s * step;
+          const t2 = t1 + step;
+          const alpha = (4 / 3) * Math.tan((t2 - t1) / 4);
+
+          const x1 = cx + r * Math.cos(t1);
+          const y1 = cy + r * Math.sin(t1);
+          const x4 = cx + r * Math.cos(t2);
+          const y4 = cy + r * Math.sin(t2);
+
+          const x2 = x1 - alpha * r * Math.sin(t1);
+          const y2 = y1 + alpha * r * Math.cos(t1);
+          const x3 = x4 + alpha * r * Math.sin(t2);
+          const y3 = y4 - alpha * r * Math.cos(t2);
+
+          const p2 = transformPt(gstate.ctm, x2, y2);
+          const p3 = transformPt(gstate.ctm, x3, y3);
+          const p4 = transformPt(gstate.ctm, x4, y4);
+          gstate.path.push({ cmd: "C", pts: [p2, p3, p4] });
+          gstate.currentPoint = p4;
+        }
+      }
+
+      // Compute average scale factor for lineWidth under CTM
+      function effectiveLineWidth() {
+        const m = gstate.ctm;
+        const sx = Math.hypot(m[0], m[1]);
+        const sy = Math.hypot(m[2], m[3]);
+        return gstate.lineWidth * ((sx + sy) / 2 || 1);
+      }
+
+      function lookupDict(name) {
+        for (let d = dictStack.length - 1; d >= 0; d--) {
+          if (Object.prototype.hasOwnProperty.call(dictStack[d], name)) {
+            return dictStack[d][name];
+          }
+        }
+        return undefined;
+      }
+
+      class LoopBreak extends Error {}
+
+      const operators = {
+        // Stack manipulation
+        dup: () => {
+          if (stack.length < 1) throw new PostScriptError("dup: stack underflow");
+          stack.push(stack[stack.length - 1]);
+        },
+        exch: () => {
+          const b = pop(), a = pop();
+          stack.push(b, a);
+        },
+        pop: () => { pop(); },
+        clear: () => { stack.length = 0; },
+        count: () => { stack.push(stack.length); },
+        copy: () => {
+          const n = popNum();
+          if (n < 0 || stack.length < n) throw new PostScriptError("copy: invalid count");
+          const slice = stack.slice(stack.length - n);
+          stack.push(...slice);
+        },
+        index: () => {
+          const n = popNum();
+          if (n < 0 || n >= stack.length) throw new PostScriptError("index: out of range");
+          stack.push(stack[stack.length - 1 - n]);
+        },
+        roll: () => {
+          const j = popNum();
+          const n = popNum();
+          if (n < 0 || stack.length < n) throw new PostScriptError("roll: out of range");
+          if (n === 0) return;
+          const shift = ((j % n) + n) % n;
+          const items = stack.splice(stack.length - n, n);
+          const rotated = items.slice(n - shift).concat(items.slice(0, n - shift));
+          stack.push(...rotated);
+        },
+
+        // Math
+        add: () => { const b = popNum(), a = popNum(); stack.push(a + b); },
+        sub: () => { const b = popNum(), a = popNum(); stack.push(a - b); },
+        mul: () => { const b = popNum(), a = popNum(); stack.push(a * b); },
+        div: () => {
+          const b = popNum(), a = popNum();
+          if (b === 0) throw new PostScriptError("Division by zero");
+          stack.push(a / b);
+        },
+        idiv: () => {
+          const b = popNum(), a = popNum();
+          if (b === 0) throw new PostScriptError("Division by zero");
+          stack.push(Math.trunc(a / b));
+        },
+        mod: () => {
+          const b = popNum(), a = popNum();
+          stack.push(a % b);
+        },
+        neg: () => { stack.push(-popNum()); },
+        abs: () => { stack.push(Math.abs(popNum())); },
+        sqrt: () => { stack.push(Math.sqrt(popNum())); },
+        sin: () => { stack.push(Math.sin((popNum() * Math.PI) / 180)); },
+        cos: () => { stack.push(Math.cos((popNum() * Math.PI) / 180)); },
+        atan: () => {
+          const den = popNum(), num = popNum();
+          let deg = (Math.atan2(num, den) * 180) / Math.PI;
+          if (deg < 0) deg += 360;
+          stack.push(deg);
+        },
+        floor: () => { stack.push(Math.floor(popNum())); },
+        ceiling: () => { stack.push(Math.ceil(popNum())); },
+        round: () => { stack.push(Math.round(popNum())); },
+        truncate: () => { stack.push(Math.trunc(popNum())); },
+        ln: () => { stack.push(Math.log(popNum())); },
+        exp: () => { const e = popNum(), b = popNum(); stack.push(Math.pow(b, e)); },
+        rand: () => { stack.push(Math.floor(Math.random() * 2147483647)); },
+
+        // Relational & Logic
+        eq: () => { const b = pop(), a = pop(); stack.push(a === b); },
+        ne: () => { const b = pop(), a = pop(); stack.push(a !== b); },
+        lt: () => { const b = pop(), a = pop(); stack.push(a < b); },
+        le: () => { const b = pop(), a = pop(); stack.push(a <= b); },
+        gt: () => { const b = pop(), a = pop(); stack.push(a > b); },
+        ge: () => { const b = pop(), a = pop(); stack.push(a >= b); },
+        and: () => { const b = pop(), a = pop(); stack.push(typeof a === "boolean" ? a && b : a & b); },
+        or: () => { const b = pop(), a = pop(); stack.push(typeof a === "boolean" ? a || b : a | b); },
+        not: () => { const a = pop(); stack.push(typeof a === "boolean" ? !a : ~a); },
+
+        // Dictionaries & Arrays
+        def: () => {
+          const val = pop();
+          const key = pop();
+          dictStack[dictStack.length - 1][key] = val;
+        },
+        dict: () => { popNum(); stack.push(Object.create(null)); },
+        begin: () => {
+          const d = pop();
+          if (!d || typeof d !== "object") throw new PostScriptError("begin: expected dictionary");
+          dictStack.push(d);
+        },
+        end: () => {
+          if (dictStack.length <= 1) throw new PostScriptError("end: dictionary stack underflow");
+          dictStack.pop();
+        },
+        "[": () => { stack.push(Symbol.for("ps_mark")); },
+        "]": () => {
+          const mark = Symbol.for("ps_mark");
+          const arr = [];
+          while (stack.length > 0) {
+            const v = stack.pop();
+            if (v === mark) {
+              stack.push(arr.reverse());
+              return;
+            }
+            arr.push(v);
+          }
+          throw new PostScriptError("Unmatched ']'");
+        },
+        length: () => {
+          const v = pop();
+          stack.push(Array.isArray(v) || typeof v === "string" ? v.length : Object.keys(v).length);
+        },
+
+        // Control Flow
+        if: () => {
+          const proc = pop();
+          const cond = pop();
+          if (cond) execObject(proc);
+        },
+        ifelse: () => {
+          const falseProc = pop();
+          const trueProc = pop();
+          const cond = pop();
+          execObject(cond ? trueProc : falseProc);
+        },
+        repeat: () => {
+          const proc = pop();
+          const n = popNum();
+          try {
+            for (let k = 0; k < n; k++) execObject(proc);
+          } catch (e) {
+            if (!(e instanceof LoopBreak)) throw e;
+          }
+        },
+        for: () => {
+          const proc = pop();
+          const limit = popNum();
+          const inc = popNum();
+          const init = popNum();
+          if (inc === 0) throw new PostScriptError("for: increment cannot be 0");
+          try {
+            if (inc > 0) {
+              for (let v = init; v <= limit + 1e-9; v += inc) {
+                stack.push(v);
+                execObject(proc);
+              }
+            } else {
+              for (let v = init; v >= limit - 1e-9; v += inc) {
+                stack.push(v);
+                execObject(proc);
+              }
+            }
+          } catch (e) {
+            if (!(e instanceof LoopBreak)) throw e;
+          }
+        },
+        loop: () => {
+          const proc = pop();
+          try {
+            while (true) execObject(proc);
+          } catch (e) {
+            if (!(e instanceof LoopBreak)) throw e;
+          }
+        },
+        exit: () => { throw new LoopBreak(); },
+
+        // Graphics State
+        gsave: () => { gstateStack.push(cloneGState(gstate)); },
+        grestore: () => {
+          if (gstateStack.length > 0) gstate = gstateStack.pop();
+        },
+        setrgbcolor: () => {
+          const b = popNum(), g = popNum(), r = popNum();
+          gstate.color = rgbToHex(r, g, b);
+        },
+        setgray: () => {
+          const g = popNum();
+          gstate.color = rgbToHex(g, g, g);
+        },
+        setcmykcolor: () => {
+          const k = popNum(), y = popNum(), m = popNum(), c = popNum();
+          const r = (1 - c) * (1 - k);
+          const g = (1 - m) * (1 - k);
+          const b = (1 - y) * (1 - k);
+          gstate.color = rgbToHex(r, g, b);
+        },
+        sethsbcolor: () => {
+          const b = popNum(), s = popNum(), h = popNum();
+          const [r, g, bl] = hsbToRgb(h, s, b);
+          gstate.color = rgbToHex(r, g, bl);
+        },
+        setlinewidth: () => { gstate.lineWidth = Math.max(0.1, popNum()); },
+        setlinecap: () => {
+          const c = popNum();
+          gstate.lineCap = c === 1 ? "round" : c === 2 ? "square" : "butt";
+        },
+        setlinejoin: () => {
+          const j = popNum();
+          gstate.lineJoin = j === 1 ? "round" : j === 2 ? "bevel" : "miter";
+        },
+        setmiterlimit: () => { gstate.miterLimit = Math.max(1, popNum()); },
+        setdash: () => {
+          const offset = popNum();
+          const arr = pop();
+          gstate.dashArray = Array.isArray(arr) ? arr : [];
+          gstate.dashOffset = offset;
+        },
+
+        // Coordinate Transformations
+        translate: () => {
+          const ty = popNum(), tx = popNum();
+          gstate.ctm = matMul([1, 0, 0, 1, tx, ty], gstate.ctm);
+        },
+        scale: () => {
+          const sy = popNum(), sx = popNum();
+          gstate.ctm = matMul([sx, 0, 0, sy, 0, 0], gstate.ctm);
+        },
+        rotate: () => {
+          const deg = popNum();
+          const rad = (deg * Math.PI) / 180;
+          const c = Math.cos(rad), s = Math.sin(rad);
+          gstate.ctm = matMul([c, s, -s, c, 0, 0], gstate.ctm);
+        },
+
+        // Path Construction
+        newpath: () => {
+          gstate.path = [];
+          gstate.currentPoint = null;
+          gstate.subpathStart = null;
+        },
+        moveto: () => {
+          const y = popNum(), x = popNum();
+          const p = transformPt(gstate.ctm, x, y);
+          gstate.path.push({ cmd: "M", pts: [p] });
+          gstate.currentPoint = p;
+          gstate.subpathStart = p;
+        },
+        rmoveto: () => {
+          const dy = popNum(), dx = popNum();
+          if (!gstate.currentPoint) throw new PostScriptError("rmoveto: no currentpoint");
+          const d = {
+            x: dx * gstate.ctm[0] + dy * gstate.ctm[2],
+            y: dx * gstate.ctm[1] + dy * gstate.ctm[3]
+          };
+          const p = { x: gstate.currentPoint.x + d.x, y: gstate.currentPoint.y + d.y };
+          gstate.path.push({ cmd: "M", pts: [p] });
+          gstate.currentPoint = p;
+          gstate.subpathStart = p;
+        },
+        lineto: () => {
+          const y = popNum(), x = popNum();
+          const p = transformPt(gstate.ctm, x, y);
+          if (!gstate.currentPoint) {
+            gstate.path.push({ cmd: "M", pts: [p] });
+            gstate.subpathStart = p;
+          } else {
+            gstate.path.push({ cmd: "L", pts: [p] });
+          }
+          gstate.currentPoint = p;
+        },
+        rlineto: () => {
+          const dy = popNum(), dx = popNum();
+          if (!gstate.currentPoint) throw new PostScriptError("rlineto: no currentpoint");
+          const d = {
+            x: dx * gstate.ctm[0] + dy * gstate.ctm[2],
+            y: dx * gstate.ctm[1] + dy * gstate.ctm[3]
+          };
+          const p = { x: gstate.currentPoint.x + d.x, y: gstate.currentPoint.y + d.y };
+          gstate.path.push({ cmd: "L", pts: [p] });
+          gstate.currentPoint = p;
+        },
+        curveto: () => {
+          const y3 = popNum(), x3 = popNum();
+          const y2 = popNum(), x2 = popNum();
+          const y1 = popNum(), x1 = popNum();
+          const p1 = transformPt(gstate.ctm, x1, y1);
+          const p2 = transformPt(gstate.ctm, x2, y2);
+          const p3 = transformPt(gstate.ctm, x3, y3);
+          if (!gstate.currentPoint) {
+            gstate.path.push({ cmd: "M", pts: [p1] });
+            gstate.subpathStart = p1;
+          }
+          gstate.path.push({ cmd: "C", pts: [p1, p2, p3] });
+          gstate.currentPoint = p3;
+        },
+        arc: () => {
+          const ang2 = popNum(), ang1 = popNum(), r = popNum(), cy = popNum(), cx = popNum();
+          addArc(cx, cy, r, ang1, ang2, true);
+        },
+        arcn: () => {
+          const ang2 = popNum(), ang1 = popNum(), r = popNum(), cy = popNum(), cx = popNum();
+          addArc(cx, cy, r, ang1, ang2, false);
+        },
+        closepath: () => {
+          if (gstate.currentPoint && gstate.subpathStart) {
+            gstate.path.push({ cmd: "Z", pts: [] });
+            gstate.currentPoint = gstate.subpathStart;
+          }
+        },
+
+        // Painting
+        stroke: () => {
+          if (gstate.path.length === 0) return;
+          const d = buildPathD(gstate.path);
+          const dashAttr = gstate.dashArray.length > 0
+            ? ` stroke-dasharray="${gstate.dashArray.join(" ")}" stroke-dashoffset="${fmt(gstate.dashOffset)}"`
+            : "";
+          svgElements.push(
+            `<path d="${d}" fill="none" stroke="${gstate.color}" stroke-width="${fmt(effectiveLineWidth())}" stroke-linecap="${gstate.lineCap}" stroke-linejoin="${gstate.lineJoin}" stroke-miterlimit="${gstate.miterLimit}"${dashAttr} />`
+          );
+          gstate.path = [];
+          gstate.currentPoint = null;
+          gstate.subpathStart = null;
+        },
+        fill: () => {
+          if (gstate.path.length === 0) return;
+          const d = buildPathD(gstate.path);
+          svgElements.push(`<path d="${d}" fill="${gstate.color}" stroke="none" />`);
+          gstate.path = [];
+          gstate.currentPoint = null;
+          gstate.subpathStart = null;
+        },
+        eofill: () => {
+          if (gstate.path.length === 0) return;
+          const d = buildPathD(gstate.path);
+          svgElements.push(`<path d="${d}" fill="${gstate.color}" fill-rule="evenodd" stroke="none" />`);
+          gstate.path = [];
+          gstate.currentPoint = null;
+          gstate.subpathStart = null;
+        },
+        rectfill: () => {
+          const h = popNum(), w = popNum(), y = popNum(), x = popNum();
+          const p1 = transformPt(gstate.ctm, x, y);
+          const p2 = transformPt(gstate.ctm, x + w, y);
+          const p3 = transformPt(gstate.ctm, x + w, y + h);
+          const p4 = transformPt(gstate.ctm, x, y + h);
+          const d = `M ${fmt(p1.x)} ${fmt(toSvgY(p1.y))} L ${fmt(p2.x)} ${fmt(toSvgY(p2.y))} L ${fmt(p3.x)} ${fmt(toSvgY(p3.y))} L ${fmt(p4.x)} ${fmt(toSvgY(p4.y))} Z`;
+          svgElements.push(`<path d="${d}" fill="${gstate.color}" stroke="none" />`);
+        },
+        rectstroke: () => {
+          const h = popNum(), w = popNum(), y = popNum(), x = popNum();
+          const p1 = transformPt(gstate.ctm, x, y);
+          const p2 = transformPt(gstate.ctm, x + w, y);
+          const p3 = transformPt(gstate.ctm, x + w, y + h);
+          const p4 = transformPt(gstate.ctm, x, y + h);
+          const d = `M ${fmt(p1.x)} ${fmt(toSvgY(p1.y))} L ${fmt(p2.x)} ${fmt(toSvgY(p2.y))} L ${fmt(p3.x)} ${fmt(toSvgY(p3.y))} L ${fmt(p4.x)} ${fmt(toSvgY(p4.y))} Z`;
+          const dashAttr = gstate.dashArray.length > 0
+            ? ` stroke-dasharray="${gstate.dashArray.join(" ")}" stroke-dashoffset="${fmt(gstate.dashOffset)}"`
+            : "";
+          svgElements.push(
+            `<path d="${d}" fill="none" stroke="${gstate.color}" stroke-width="${fmt(effectiveLineWidth())}" stroke-linejoin="${gstate.lineJoin}"${dashAttr} />`
+          );
+        },
+
+        // Fonts & Text
+        findfont: () => {
+          const name = String(pop() || "Helvetica");
+          const lower = name.toLowerCase();
+          let family = "Helvetica, Arial, sans-serif";
+          if (lower.includes("times")) family = "'Times New Roman', Times, serif";
+          else if (lower.includes("courier")) family = "'Courier New', Courier, monospace";
+          stack.push({
+            __psFont: true,
+            family,
+            weight: lower.includes("bold") ? "bold" : "normal",
+            style: lower.includes("oblique") || lower.includes("italic") ? "italic" : "normal",
+            size: 1
+          });
+        },
+        scalefont: () => {
+          const size = popNum();
+          const font = pop();
+          stack.push({ ...font, size: (font.size || 1) * size });
+        },
+        setfont: () => {
+          const font = pop();
+          if (font && font.__psFont) {
+            gstate.fontFamily = font.family;
+            gstate.fontWeight = font.weight;
+            gstate.fontStyle = font.style;
+            gstate.fontSize = font.size;
+          }
+        },
+        selectfont: () => {
+          const size = popNum();
+          operators.findfont();
+          stack.push(size);
+          operators.scalefont();
+          operators.setfont();
+        },
+        show: () => {
+          const text = String(pop());
+          if (!gstate.currentPoint) throw new PostScriptError("show: no currentpoint");
+          const m = gstate.ctm;
+          const x = gstate.currentPoint.x;
+          const y = toSvgY(gstate.currentPoint.y);
+          // Transform matrix for SVG text with flipped Y axis compensation
+          const transform = `matrix(${fmt(m[0])} ${fmt(-m[1])} ${fmt(-m[2])} ${fmt(m[3])} ${fmt(x)} ${fmt(y)})`;
+          svgElements.push(
+            `<text transform="${transform}" fill="${gstate.color}" font-family="${escapeXml(gstate.fontFamily)}" font-size="${fmt(gstate.fontSize)}" font-weight="${gstate.fontWeight}" font-style="${gstate.fontStyle}" xml:space="preserve">${escapeXml(text)}</text>`
+          );
+          // Approximate horizontal advance
+          const adv = text.length * gstate.fontSize * 0.55;
+          gstate.currentPoint = {
+            x: gstate.currentPoint.x + adv * m[0],
+            y: gstate.currentPoint.y + adv * m[1]
+          };
+        },
+        ashow: () => {
+          const text = pop();
+          const ay = popNum(), ax = popNum();
+          stack.push(text);
+          operators.show();
+          if (gstate.currentPoint) {
+            gstate.currentPoint.x += ax * text.length;
+            gstate.currentPoint.y += ay * text.length;
+          }
+        },
+
+        // Console / Page
+        "=": () => { logs.push(String(pop())); },
+        "==": () => { logs.push(JSON.stringify(pop())); },
+        pstack: () => { logs.push("Stack: " + JSON.stringify(stack)); },
+        showpage: () => { /* Page finalized */ },
+        initgraphics: () => { gstate = createDefaultGState(); }
+      };
+
+      function execToken(tok) {
+        if (++opCount > MAX_OPS) {
+          throw new PostScriptError("Execution limit exceeded (possible infinite loop)");
+        }
+
+        switch (tok.type) {
+          case "number":
+          case "string":
+          case "boolean":
+          case "null":
+          case "literalName":
+          case "procedure":
+            stack.push(tok.value);
+            break;
+          case "delimiter":
+            if (tok.value === "[" || tok.value === "]") {
+              operators[tok.value]();
+            }
+            break;
+          case "name": {
+            const name = tok.value;
+            const userVal = lookupDict(name);
+            if (userVal !== undefined) {
+              execObject(userVal);
+            } else if (Object.prototype.hasOwnProperty.call(operators, name)) {
+              operators[name]();
+            } else {
+              throw new PostScriptError(`Undefined operator or name '${name}' (line ${tok.line})`);
+            }
+            break;
+          }
+          default:
+            break;
+        }
+      }
+
+      function execObject(obj) {
+        if (Array.isArray(obj) && obj.length > 0 && obj[0] && obj[0].type) {
+          // Procedure token array
+          for (const t of obj) execToken(t);
+        } else if (Array.isArray(obj) && obj.length === 0) {
+          // Empty procedure
+        } else {
+          stack.push(obj);
+        }
+      }
+
+      for (const tok of program) {
+        execToken(tok);
+      }
+
+      const svgMarkup = [
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width:100%;height:auto;display:block;background:#ffffff;">`,
+        ...svgElements.map((el) => `  ${el}`),
+        `</svg>`
+      ].join("\n");
+
+      const htmlDocument = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Converted PostScript Output</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      box-sizing: border-box;
+    }
+    .page-sheet {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+      max-width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-sheet">
+${svgMarkup.split("\n").map((l) => "    " + l).join("\n")}
+  </div>
+</body>
+</html>`;
+
+      return {
+        htmlDocument,
+        width,
+        height,
+        elementCount: svgElements.length,
+        stack,
+        logs
+      };
+    }
+
+    // =========================================================================
+    // 3. IDE UI Wiring & Event Handlers
+    // =========================================================================
+    const psEditor = document.getElementById("psEditor");
+    const lineNumbers = document.getElementById("lineNumbers");
+    const cursorPos = document.getElementById("cursorPos");
+    const sampleSelect = document.getElementById("sampleSelect");
+    const pageSizeSelect = document.getElementById("pageSizeSelect");
+    const autoRunCheckbox = document.getElementById("autoRunCheckbox");
+    const runBtn = document.getElementById("runBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const copyHtmlBtn = document.getElementById("copyHtmlBtn");
+
+    const htmlOutputFrame = document.getElementById("htmlOutputFrame");
+    const htmlSourceView = document.getElementById("htmlSourceView");
+    const frameWrapper = document.getElementById("frameWrapper");
+    const tabPreview = document.getElementById("tabPreview");
+    const tabSource = document.getElementById("tabSource");
+
+    const consoleOutput = document.getElementById("consoleOutput");
+    const stackSummary = document.getElementById("stackSummary");
+    const dimensionsLabel = document.getElementById("dimensionsLabel");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const execTime = document.getElementById("execTime");
+    const elementCount = document.getElementById("elementCount");
+
+    let latestHtml = "";
+    let debounceTimer = null;
+
+    function updateLineNumbers() {
+      const lines = psEditor.value.split("\n").length;
+      let buf = "";
+      for (let i = 1; i <= lines; i++) buf += i + "\n";
+      lineNumbers.textContent = buf;
+    }
+
+    function updateCursorPosition() {
+      const pos = psEditor.selectionStart || 0;
+      const before = psEditor.value.slice(0, pos);
+      const split = before.split("\n");
+      cursorPos.textContent = `Ln ${split.length}, Col ${split[split.length - 1].length + 1}`;
+    }
+
+    function appendLog(msg, cls = "") {
+      const div = document.createElement("div");
+      div.className = "log-entry " + cls;
+      div.textContent = msg;
+      consoleOutput.appendChild(div);
+    }
+
+    function runConversion() {
+      const t0 = performance.now();
+      consoleOutput.innerHTML = "";
+
+      try {
+        const result = interpretPostScript(psEditor.value, pageSizeSelect.value);
+        const elapsed = (performance.now() - t0).toFixed(1);
+
+        latestHtml = result.htmlDocument;
+        htmlOutputFrame.srcdoc = latestHtml;
+        htmlSourceView.value = latestHtml;
+
+        dimensionsLabel.textContent = `${result.width} × ${result.height} pt`;
+        elementCount.textContent = `${result.elementCount} SVG element${result.elementCount === 1 ? "" : "s"}`;
+        execTime.textContent = `${elapsed} ms`;
+        stackSummary.textContent = `Stack: ${JSON.stringify(result.stack)}`;
+
+        statusDot.classList.remove("error");
+        statusText.textContent = "Converted successfully";
+
+        appendLog(`Converted ${result.elementCount} vector/text element(s) to HTML in ${elapsed} ms.`, "success");
+        result.logs.forEach((l) => appendLog(`> ${l}`));
+      } catch (err) {
+        const elapsed = (performance.now() - t0).toFixed(1);
+        statusDot.classList.add("error");
+        statusText.textContent = "PostScript Error";
+        execTime.textContent = `${elapsed} ms`;
+        appendLog(`${err.name}: ${err.message}`, "error");
+      }
+    }
+
+    // Editor interactions
+    psEditor.addEventListener("input", () => {
+      updateLineNumbers();
+      updateCursorPosition();
+      if (autoRunCheckbox.checked) {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(runConversion, 180);
+      }
+    });
+
+    psEditor.addEventListener("scroll", () => {
+      lineNumbers.scrollTop = psEditor.scrollTop;
+    });
+
+    psEditor.addEventListener("click", updateCursorPosition);
+    psEditor.addEventListener("keyup", updateCursorPosition);
+
+    psEditor.addEventListener("keydown", (e) => {
+      // Tab inserts 2 spaces
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = psEditor.selectionStart;
+        const end = psEditor.selectionEnd;
+        psEditor.value = psEditor.value.slice(0, start) + "  " + psEditor.value.slice(end);
+        psEditor.selectionStart = psEditor.selectionEnd = start + 2;
+        updateLineNumbers();
+        updateCursorPosition();
+      }
+      // Ctrl+Enter / Cmd+Enter runs conversion
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        runConversion();
+      }
+    });
+
+    // Toolbar controls
+    sampleSelect.addEventListener("change", () => {
+      psEditor.value = SAMPLES[sampleSelect.value] || "";
+      updateLineNumbers();
+      updateCursorPosition();
+      runConversion();
+    });
+
+    pageSizeSelect.addEventListener("change", runConversion);
+    runBtn.addEventListener("click", runConversion);
+
+    clearBtn.addEventListener("click", () => {
+      psEditor.value = "";
+      updateLineNumbers();
+      updateCursorPosition();
+      runConversion();
+    });
+
+    // Download generated HTML file
+    downloadBtn.addEventListener("click", () => {
+      if (!latestHtml) runConversion();
+      const blob = new Blob([latestHtml], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `postscript-${sampleSelect.value || "output"}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    // Copy HTML source
+    copyHtmlBtn.addEventListener("click", async () => {
+      if (!latestHtml) return;
+      try {
+        await navigator.clipboard.writeText(latestHtml);
+        const orig = copyHtmlBtn.textContent;
+        copyHtmlBtn.textContent = "Copied!";
+        setTimeout(() => (copyHtmlBtn.textContent = orig), 1200);
+      } catch {
+        htmlSourceView.select();
+      }
+    });
+
+    // Output view tabs (Simulated HTML Frame vs Generated HTML Source)
+    tabPreview.addEventListener("click", () => {
+      tabPreview.classList.add("active");
+      tabSource.classList.remove("active");
+      frameWrapper.style.display = "flex";
+      htmlSourceView.style.display = "none";
+    });
+
+    tabSource.addEventListener("click", () => {
+      tabSource.classList.add("active");
+      tabPreview.classList.remove("active");
+      frameWrapper.style.display = "none";
+      htmlSourceView.style.display = "block";
+    });
+
+    // Resizable split panes
+    const resizer = document.getElementById("paneResizer");
+    const editorPane = document.getElementById("editorPane");
+    const outputPane = document.getElementById("outputPane");
+    const workspace = document.getElementById("workspace");
+
+    let isResizing = false;
+    resizer.addEventListener("mousedown", () => {
+      isResizing = true;
+      resizer.classList.add("active");
+      htmlOutputFrame.style.pointerEvents = "none";
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!isResizing) return;
+      const rect = workspace.getBoundingClientRect();
+      const offset = e.clientX - rect.left;
+      const minWidth = 240;
+      if (offset > minWidth && rect.width - offset > minWidth) {
+        const pct = (offset / rect.width) * 100;
+        editorPane.style.flex = `0 0 ${pct}%`;
+        outputPane.style.flex = "1";
+      }
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (isResizing) {
+        isResizing = false;
+        resizer.classList.remove("active");
+        htmlOutputFrame.style.pointerEvents = "auto";
+      }
+    });
+
+    // Initialize with default sample
+    psEditor.value = SAMPLES.star;
+    updateLineNumbers();
+    updateCursorPosition();
+    runConversion();
+  </script>
+</body>
+</html>
